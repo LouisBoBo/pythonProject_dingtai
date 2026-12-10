@@ -1,0 +1,25 @@
+# 仅本项目使用。请在 /opt/dingtai-project 下执行 docker-compose，勿改其它 compose。
+services:
+  dingtai-api:
+    build: .
+    image: dingtai-api:latest
+    container_name: dingtai-api
+    restart: unless-stopped
+    ports:
+      # 宿主机 9000 → 容器 8000，避开 80/443/8080/3000/5001 等
+      - "9000:8000"
+    env_file:
+      - .env
+    environment:
+      APP_HOST: "0.0.0.0"
+      APP_PORT: "8000"
+    # 不挂载任何外部数据卷，不连接 Dify/GitLab 的 Postgres/Redis
+    # 仅加入 Dify 的 docker_default，供其 Nginx 反代 /dingtai-api/（不读写 Dify 数据库）
+    networks:
+      - default
+      - dify_net
+
+networks:
+  dify_net:
+    external: true
+    name: docker_default
