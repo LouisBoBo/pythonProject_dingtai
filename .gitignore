@@ -9,6 +9,7 @@ __pycache__/
 .ruff_cache/
 .env
 .env.docker
+data/
 .idea/
 *.log
 .DS_Store

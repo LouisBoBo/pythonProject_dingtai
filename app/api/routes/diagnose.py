@@ -12,7 +12,12 @@ from app.schemas.diagnose import (
     AiDiagnoseRequest,
     AiDiagnoseResponse,
 )
-from app.services.dify_client import DifyClient, DifyError, build_fault_query
+from app.services.dify_client import (
+    DifyClient,
+    DifyError,
+    build_fault_query,
+    is_dify_configured,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -93,16 +98,11 @@ async def ai_diagnose(
     description="供 MES 或运维探活；不调用 Dify。",
 )
 async def health(settings: Settings = Depends(get_settings)) -> dict:
-    key = settings.dify_api_key.strip()
-    configured = bool(key) and key not in {
-        "app-xxxxxxxxxxxxxxxxxxxxxxxx",
-        "app-请替换为你的密钥",
-    }
     return {
         "code": 0,
         "message": "ok",
         "data": {
-            "difyConfigured": configured,
+            "difyConfigured": is_dify_configured(settings),
             "difyApiBase": settings.dify_api_base,
         },
     }

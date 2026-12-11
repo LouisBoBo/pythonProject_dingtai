@@ -13,6 +13,7 @@ __pycache__
 .gitignore
 *.log
 .DS_Store
+data
 docs
 run.sh
 .env.example

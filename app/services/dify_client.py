@@ -15,6 +15,19 @@ logger = logging.getLogger(__name__)
 # 部分模型会把思维链包在 <think>…</think> 中，MES 展示前去掉
 _THINK_BLOCK_RE = re.compile(r"<think>[\s\S]*?</think>", re.IGNORECASE)
 
+PLACEHOLDER_API_KEYS = frozenset(
+    {
+        "",
+        "app-xxxxxxxxxxxxxxxxxxxxxxxx",
+        "app-请替换为你的密钥",
+    }
+)
+
+
+def is_dify_configured(settings: "Settings") -> bool:
+    key = settings.dify_api_key.strip()
+    return bool(key) and key not in PLACEHOLDER_API_KEYS
+
 
 class DifyError(Exception):
     """调用 Dify 失败时抛出。"""
@@ -34,16 +47,8 @@ class DifyClient:
         self._timeout = settings.dify_timeout_seconds
         self._ssl_verify = settings.dify_ssl_verify
 
-    _PLACEHOLDER_KEYS = frozenset(
-        {
-            "",
-            "app-xxxxxxxxxxxxxxxxxxxxxxxx",
-            "app-请替换为你的密钥",
-        }
-    )
-
     def _ensure_configured(self) -> None:
-        if self._api_key in self._PLACEHOLDER_KEYS:
+        if self._api_key in PLACEHOLDER_API_KEYS:
             raise DifyError("未配置有效的 DIFY_API_KEY，请在 .env 中填写应用 API Key")
         try:
             self._api_key.encode("ascii")

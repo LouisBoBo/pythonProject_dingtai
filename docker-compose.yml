@@ -13,7 +13,10 @@ services:
     environment:
       APP_HOST: "0.0.0.0"
       APP_PORT: "8000"
-    # 不挂载任何外部数据卷，不连接 Dify/GitLab 的 Postgres/Redis
+      ALARM_DATA_HOME: "/data"
+    # 仅持久化告警账本/状态/token，不连接 Dify/GitLab 的 Postgres/Redis
+    volumes:
+      - ./data:/data
     # 仅加入 Dify 的 docker_default，供其 Nginx 反代 /dingtai-api/（不读写 Dify 数据库）
     networks:
       - default
