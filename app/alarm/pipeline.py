@@ -32,7 +32,7 @@ from app.alarm.util import now_sec
 
 logger = logging.getLogger(__name__)
 
-DeliverFn = Callable[[str], Awaitable[wecom.WecomDelivery]]
+DeliverFn = Callable[..., Awaitable[wecom.WecomDelivery]]
 DiagnoseFn = Callable[[AlarmEvent], Awaitable[AlarmDiagnosis]]
 
 
@@ -45,6 +45,21 @@ class ProcessorOptions:
     diagnose: Optional[DiagnoseFn] = None
     log: Optional[Callable[[str], None]] = None
     now: Optional[Callable[[], int]] = None
+
+
+async def _default_deliver(
+    content: str,
+    settings: AlarmSettings,
+    *,
+    event: Optional[AlarmEvent] = None,
+    diagnosis: Optional[AlarmDiagnosis] = None,
+) -> wecom.WecomDelivery:
+    return await wecom.deliver_alarm_push(
+        content,
+        settings,
+        event=event,
+        diagnosis=diagnosis,
+    )
 
 
 def _error_of(exc: BaseException) -> dict[str, str]:
@@ -83,7 +98,7 @@ def create_processor(options: ProcessorOptions) -> Callable[[str], Awaitable[Non
     state = options.state
     save = options.save
     deliver = options.deliver or (
-        lambda content: wecom.deliver_wecom_markdown(content, settings)
+        lambda content, **kwargs: _default_deliver(content, settings, **kwargs)
     )
     diagnose = options.diagnose or (
         lambda event: ai_diagnose.diagnose_alarm(event, settings)
@@ -97,9 +112,11 @@ def create_processor(options: ProcessorOptions) -> Callable[[str], Awaitable[Non
         extra: Optional[dict] = None,
     ) -> None:
         update_alarm(settings.data_root, event.event_id, {"status": "pushing"})
-        delivery = await deliver(card)
+        extra = extra or {}
+        diagnosis = extra.get("diagnosis")
+        delivery = await deliver(card, event=event, diagnosis=diagnosis)
         now = clock()
-        patch = {"summary": card, **(extra or {})}
+        patch = {"summary": card, **extra}
         if _delivery_ok(delivery):
             if event.cleared:
                 note_recovery(state, event, now)

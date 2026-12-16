@@ -60,7 +60,7 @@ class DigestRunner:
         self._state = state
         self._save = save
         self._deliver = deliver or (
-            lambda content: wecom.deliver_wecom_markdown(content, settings)
+            lambda content: wecom.deliver_alarm_push(content, settings)
         )
         self._quiet_now = quiet_check or (
             lambda current: in_quiet_hours(current, settings.quiet_hours)

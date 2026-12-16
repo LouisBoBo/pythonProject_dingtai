@@ -1,0 +1,29 @@
+---
+description: 禁止改动入站 token 文件（永久硬规则）
+alwaysApply: true
+---
+
+# 入站 Token 不可改动
+
+**强制规则：永远不要修改、删除、覆盖、重新生成 `alarm_ingest.token`。**
+
+## 保护路径
+
+- 宿主机：`/opt/dingtai-project/data/credentials/alarm_ingest.token`
+- 容器内：`/data/credentials/alarm_ingest.token`
+- 仓库/本地挂载：`**/data/credentials/alarm_ingest.token`
+- 本地默认：`~/.zhongruan/equipment-failure/credentials/alarm_ingest.token`
+
+## 禁止行为
+
+- 编辑、截断、`rm`、覆盖写入该文件
+- 清空或重建 `ALARM_DATA_HOME` / `./data` 导致 token 丢失再生
+- 部署、排障、脚本、文档示例中建议“删文件重生成 token”
+- 未经用户**单独、明确**授权的任何轮换/重置
+
+## 允许
+
+- 只读查看（`cat` / `GET /api/alarms/ingest-token` 本机回环）
+- 把现有 token 私下交给可信对接方用于 `Authorization: Bearer`
+
+对接方换 token 必须由用户主动提出并单独确认后才能执行。

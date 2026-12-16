@@ -5,6 +5,7 @@
 | 文档 | 给谁看 | 内容 |
 |------|--------|------|
 | **[MES「AI诊断」接口对接说明](./mes-ai-diagnose-integration.md)** | **MES 前端 / 对接开发（优先看这个）** | 怎么调接口、字段、示例代码、验收清单 |
+| **[设备故障代码采集分析方案](./设备故障代码采集分析方案.md)** | 后端 / 运维 / 对接方 | 采集链路、降噪、AI、企微、状态说明 |
 | 本文下方 | 后端 / 运维 | 如何启动本中转服务、环境变量 |
 | 本文「设备故障告警采集」 | 后端 / 运维、zr 对接方 | 入站 Webhook、管理接口、降噪与部署 |
 
@@ -114,9 +115,14 @@ python -m app.main
 | `ALARM_ANALYSIS_RETRY` | `1` | AI 失败后追加重试次数 |
 | `DEVICE_ALARM_AI_DIAGNOSE_USER` | `equipment-failure` | 调 Dify 的 user 标识 |
 | `DEVICE_ALARM_AI_DIAGNOSE_TIMEOUT_MS` | `90000` | 告警 AI 诊断超时 |
-| `WECOM_PUSH_ENABLED` | `0` | 企业微信推送开关 |
+| `WECOM_PUSH_ENABLED` | `0` | 推送总开关 |
 | `WECOM_PUSH_DRY_RUN` | `0` | `1`=只记录不真发 |
-| `WECOM_WEBHOOK_KEY` | 空 | 机器人 key（只填 key，勿提交仓库） |
+| `WECOM_PUSH_CHANNEL` | `api` | `api`=消息中心 MessagePush；`webhook`=旧企微机器人 |
+| `WECOM_MSG_API_URL` | 空 | 消息中心地址，如 `http://192.168.20.236:6685/api/msg/MessagePush/Push` |
+| `WECOM_MSG_API_TITLE` | `设备故障告警` | 无事件时的兜底 Title；单事件为「故障码+描述」 |
+| `WECOM_MSG_API_TOKEN` | 空 | 可选鉴权；无鉴权留空 |
+| `WECOM_MSG_API_TIMEOUT_SEC` | `10` | 消息中心超时秒数 |
+| `WECOM_WEBHOOK_KEY` | 空 | 旧通道机器人 key（仅 `webhook` 通道使用，保留） |
 
 告警 AI 诊断直接复用本服务已有的 `DIFY_API_BASE` / `DIFY_API_KEY` / `DIFY_SSL_VERIFY`。
 

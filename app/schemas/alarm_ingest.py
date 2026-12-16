@@ -4,11 +4,47 @@ from __future__ import annotations
 
 from typing import Any, Literal, Optional, Union
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
+
+# Swagger / 对接文档用的完整示例（与 model 字段保持一致）
+ALARM_INGEST_EXAMPLE_FAULT: dict[str, Any] = {
+    "event_id": "evt-20260310-001",
+    "equipment_code": "DR-A3",
+    "equipment_name": "钻孔机A3",
+    "fault_code": "E1024",
+    "severity": "high",
+    "occurred_at": "2026-03-10T08:15:30+08:00",
+    "fault_description": "主轴异常夹刀，手动清洗夹头无效",
+    "line_code": "L1",
+    "station_code": "ST-03",
+    "cleared": False,
+    "raw": {"source": "mes"},
+}
+
+ALARM_INGEST_EXAMPLE_RECOVERY: dict[str, Any] = {
+    "event_id": "evt-20260310-001-clear",
+    "equipment_code": "DR-A3",
+    "equipment_name": "钻孔机A3",
+    "fault_code": "E1024",
+    "severity": "high",
+    "occurred_at": "2026-03-10T09:00:00+08:00",
+    "fault_description": "故障已恢复",
+    "cleared": True,
+}
 
 
 class AlarmIngestRequest(BaseModel):
     """MES 推送的故障 / 恢复事件体。"""
+
+    model_config = ConfigDict(
+        json_schema_extra={
+            "example": ALARM_INGEST_EXAMPLE_FAULT,
+            "examples": [
+                ALARM_INGEST_EXAMPLE_FAULT,
+                ALARM_INGEST_EXAMPLE_RECOVERY,
+            ],
+        }
+    )
 
     event_id: str = Field(
         ...,
@@ -78,25 +114,6 @@ class AlarmIngestRequest(BaseModel):
         default=None,
         description="原始附加 JSON（对象或数组）；省略即可，勿传 null",
     )
-
-    model_config = {
-        "json_schema_extra": {
-            "examples": [
-                {
-                    "event_id": "evt-20260310-001",
-                    "equipment_code": "DR-A3",
-                    "equipment_name": "钻孔机A3",
-                    "fault_code": "E1024",
-                    "severity": "high",
-                    "occurred_at": "2026-03-10T08:15:30+08:00",
-                    "fault_description": "主轴异常夹刀，手动清洗夹头无效",
-                    "line_code": "L1",
-                    "station_code": "ST-03",
-                    "cleared": False,
-                }
-            ]
-        }
-    }
 
 
 class AlarmIngestResponse(BaseModel):

@@ -20,12 +20,41 @@ from app.alarm.service import INGEST_PATH, SERVICE_NAME, AlarmManager
 from app.alarm.store import reserve_alarm
 from app.alarm.types import AppError, parse_alarm_payload
 from app.alarm.util import now_sec
-from app.schemas.alarm_ingest import AlarmIngestRequest, AlarmIngestResponse
+from app.schemas.alarm_ingest import (
+    ALARM_INGEST_EXAMPLE_FAULT,
+    ALARM_INGEST_EXAMPLE_RECOVERY,
+    AlarmIngestRequest,
+    AlarmIngestResponse,
+)
 
 logger = logging.getLogger(__name__)
 
 MAX_BODY = 256 * 1024
 _BEARER_RE = re.compile(r"^Bearer\s+(.+)$", re.IGNORECASE)
+
+# 入站走 Request 原始 body（先限流再解析），OpenAPI 需内联 schema，
+# 否则 $ref AlarmIngestRequest 不会进入 components，Swagger 会退化成 "string"。
+_INGEST_REQUEST_BODY_OPENAPI = {
+    "required": True,
+    "content": {
+        "application/json": {
+            "schema": AlarmIngestRequest.model_json_schema(),
+            "example": ALARM_INGEST_EXAMPLE_FAULT,
+            "examples": {
+                "fault": {
+                    "summary": "故障上报（常用）",
+                    "description": "必填：event_id / equipment_code / fault_code / occurred_at",
+                    "value": ALARM_INGEST_EXAMPLE_FAULT,
+                },
+                "recovery": {
+                    "summary": "恢复 / 消警",
+                    "description": "cleared=true 时走恢复卡片逻辑",
+                    "value": ALARM_INGEST_EXAMPLE_RECOVERY,
+                },
+            },
+        }
+    },
+}
 
 router = APIRouter()
 
@@ -86,33 +115,90 @@ async def ingest_health() -> dict:
     ),
     tags=["设备故障告警"],
     response_model=AlarmIngestResponse,
-    # 请求体在函数内限流后再校验，OpenAPI 仍用 AlarmIngestRequest 展示字段
-    openapi_extra={
-        "requestBody": {
-            "required": True,
+    # 请求体在函数内限流后再校验；OpenAPI 内联完整 schema + 示例，便于对接方阅读
+    openapi_extra={"requestBody": _INGEST_REQUEST_BODY_OPENAPI},
+    responses={
+        200: {
+            "description": "已受理或幂等命中（duplicate=true）",
+            "model": AlarmIngestResponse,
             "content": {
                 "application/json": {
-                    "schema": {"$ref": "#/components/schemas/AlarmIngestRequest"}
+                    "examples": {
+                        "accepted": {
+                            "summary": "首次受理",
+                            "value": {
+                                "ok": True,
+                                "accepted": True,
+                                "duplicate": False,
+                                "event_id": "evt-20260310-001",
+                                "status": "queued",
+                            },
+                        },
+                        "duplicate": {
+                            "summary": "重复投递（幂等）",
+                            "value": {
+                                "ok": True,
+                                "accepted": False,
+                                "duplicate": True,
+                                "event_id": "evt-20260310-001",
+                                "status": "pushed",
+                            },
+                        },
+                    }
                 }
             },
-        }
-    },
-    responses={
+        },
         401: {
             "description": "缺少或错误的 Bearer / X-Alarm-Token",
             "model": AlarmIngestResponse,
+            "content": {
+                "application/json": {
+                    "example": {
+                        "ok": False,
+                        "code": "unauthorized",
+                        "detail": "缺少或错误的 Bearer token",
+                    }
+                }
+            },
         },
         400: {
-            "description": "字段不合法（如 occurred_at 非 ISO-8601、raw 类型错误）",
+            "description": "字段不合法（如缺少 event_id、occurred_at 非 ISO-8601、raw 类型错误）",
             "model": AlarmIngestResponse,
+            "content": {
+                "application/json": {
+                    "example": {
+                        "ok": False,
+                        "code": "invalid_payload",
+                        "detail": "缺少必填字段 event_id",
+                    }
+                }
+            },
         },
         413: {
             "description": "请求体超过 256 KiB",
             "model": AlarmIngestResponse,
+            "content": {
+                "application/json": {
+                    "example": {
+                        "ok": False,
+                        "code": "payload_too_large",
+                        "detail": "请求体超过 256 KiB",
+                    }
+                }
+            },
         },
         503: {
             "description": "入站服务未就绪或本机未配置 token",
             "model": AlarmIngestResponse,
+            "content": {
+                "application/json": {
+                    "example": {
+                        "ok": False,
+                        "code": "ingest_not_ready",
+                        "detail": "入站服务尚未就绪",
+                    }
+                }
+            },
         },
     },
 )

@@ -27,11 +27,11 @@ def _manager(request: Request) -> Optional[AlarmManager]:
 
 
 def _is_allowed_origin(origin: str) -> bool:
-    """桌面 WebView 常见 Origin 为 null；仅放行无 Origin / null / 本机页面。"""
+    """仅放行无 Origin（curl/本机脚本）或本机 http(s) 页面；拒绝 Origin: null（file:// 盗取）。"""
     if not origin:
         return True
     if origin.lower() == "null":
-        return True
+        return False
     parsed = urlsplit(origin)
     if parsed.scheme not in {"http", "https"}:
         return False
@@ -45,7 +45,7 @@ def _admin_denied(request: Request) -> Optional[JSONResponse]:
             status_code=403, content={"ok": False, "detail": "管理接口仅允许本机访问"}
         )
     origin = request.headers.get("origin") or ""
-    if origin and not _is_allowed_origin(origin):
+    if not _is_allowed_origin(origin):
         return JSONResponse(
             status_code=403,
             content={"ok": False, "detail": "拒绝非本机页面访问管理接口"},

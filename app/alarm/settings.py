@@ -50,9 +50,22 @@ class AlarmSettings:
     wecom_enabled: bool
     wecom_dry_run: bool
     wecom_key: str
+    # api=鼎泰消息中心 MessagePush；webhook=企微群机器人（旧通道保留）
+    wecom_channel: str
+    wecom_msg_api_url: str
+    wecom_msg_api_title: str
+    wecom_msg_api_token: str
+    wecom_msg_api_timeout_sec: float
     ai_user: str
     ai_timeout_ms: int
     extra: dict[str, Any] = field(default_factory=dict)
+
+    def wecom_is_configured(self) -> bool:
+        """当前推送通道是否具备最小配置（不含 enabled 开关）。"""
+        channel = (self.wecom_channel or "api").strip().lower()
+        if channel == "webhook":
+            return bool(self.wecom_key)
+        return bool(self.wecom_msg_api_url)
 
     def describe(self) -> dict[str, Any]:
         """日志或状态接口用的可读配置，不含 token。"""
@@ -107,6 +120,14 @@ def _as_number(value: Any, fallback: float) -> float:
 def _clamp_int(value: Any, fallback: int, minimum: int, maximum: int) -> int:
     number = _as_number(value, float(fallback))
     return max(minimum, min(maximum, int(number)))
+
+
+def _normalize_wecom_channel(value: Any) -> str:
+    """api（消息中心）| webhook（企微机器人）。非法值回退 api。"""
+    text = str(value or "").strip().lower()
+    if text in {"webhook", "bot", "robot"}:
+        return "webhook"
+    return "api"
 
 
 def parse_quiet_hours(raw: str) -> Optional[QuietHours]:
@@ -202,6 +223,16 @@ def load_alarm_settings(
         wecom_enabled=_as_bool(env.get("WECOM_PUSH_ENABLED"), False),
         wecom_dry_run=_as_bool(env.get("WECOM_PUSH_DRY_RUN"), False),
         wecom_key=str(env.get("WECOM_WEBHOOK_KEY") or "").strip(),
+        wecom_channel=_normalize_wecom_channel(env.get("WECOM_PUSH_CHANNEL")),
+        wecom_msg_api_url=str(env.get("WECOM_MSG_API_URL") or "").strip(),
+        wecom_msg_api_title=str(
+            env.get("WECOM_MSG_API_TITLE") or "设备故障告警"
+        ).strip()
+        or "设备故障告警",
+        wecom_msg_api_token=str(env.get("WECOM_MSG_API_TOKEN") or "").strip(),
+        wecom_msg_api_timeout_sec=float(
+            _clamp_int(env.get("WECOM_MSG_API_TIMEOUT_SEC"), 10, 3, 120)
+        ),
         ai_user=str(env.get("DEVICE_ALARM_AI_DIAGNOSE_USER") or DEFAULT_AI_USER).strip()
         or DEFAULT_AI_USER,
         ai_timeout_ms=_clamp_int(
